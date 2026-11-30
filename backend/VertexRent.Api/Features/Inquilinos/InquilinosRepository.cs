@@ -8,7 +8,7 @@ internal sealed record InquilinoDatos(
     object? FechaInicio, object? FechaTermino, object? Fiador, object? Tel, object? TelFiador, object? Observaciones,
     string? Inventario, object? DepTipo, string DepFechas, object? Metodo,
     string? Domicilio, string? Identificacion, string? EmailContacto, string? FiadorDomicilio,
-    object? Estado = null, object? DepMontoSemanal = null);
+    object? Estado = null, object? DepMontoSemanal = null, string? RentaDesde = null);
 
 /// <summary>Todo el SQL del módulo de inquilinos. Sin reglas de negocio ni HTTP.</summary>
 internal static class InquilinosRepository
@@ -91,12 +91,12 @@ internal static class InquilinosRepository
                 fecha_inicio, fecha_termino, fiador_nombre, tel_arrendatario,
                 fiador_telefono, observaciones, inventario, deposito_tipo, deposito_fechas,
                 metodo_pago, domicilio, identificacion, email_contacto, fiador_domicilio,
-                deposito_monto_semanal
-              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+                deposito_monto_semanal, renta_desde
+              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
               RETURNING *",
             adminId, invitationToken, d.Nombre, d.Depto, d.Renta, d.RentaLetra, d.Deposito, d.FechaPago,
             d.FechaInicio, d.FechaTermino, d.Fiador, d.Tel, d.TelFiador, d.Observaciones, d.Inventario, d.DepTipo, d.DepFechas,
-            d.Metodo, d.Domicilio, d.Identificacion, d.EmailContacto, d.FiadorDomicilio, d.DepMontoSemanal)).First!;
+            d.Metodo, d.Domicilio, d.Identificacion, d.EmailContacto, d.FiadorDomicilio, d.DepMontoSemanal, d.RentaDesde)).First!;
 
     public static async Task<Row> Actualizar(string adminId, string id, InquilinoDatos d) =>
         (await Db.Query(
@@ -122,11 +122,12 @@ internal static class InquilinosRepository
                 identificacion         = $21,
                 email_contacto         = $22,
                 fiador_domicilio       = $23,
-                deposito_monto_semanal = $24
+                deposito_monto_semanal = $24,
+                renta_desde            = $25
               WHERE admin_id = $18 AND id = $19 RETURNING *",
             d.Nombre, d.Depto, d.Renta, d.RentaLetra, d.Deposito, d.FechaPago, d.FechaInicio, d.FechaTermino,
             d.Fiador, d.Tel, d.TelFiador, d.Observaciones, d.Inventario, d.Estado, d.DepTipo, d.DepFechas, d.Metodo,
-            adminId, id, d.Domicilio, d.Identificacion, d.EmailContacto, d.FiadorDomicilio, d.DepMontoSemanal)).First!;
+            adminId, id, d.Domicilio, d.Identificacion, d.EmailContacto, d.FiadorDomicilio, d.DepMontoSemanal, d.RentaDesde)).First!;
 
     /// <summary>Baja lógica: se conserva el historial.</summary>
     public static Task DarDeBaja(string adminId, string id) =>

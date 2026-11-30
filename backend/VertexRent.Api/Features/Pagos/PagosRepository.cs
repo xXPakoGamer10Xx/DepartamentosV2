@@ -230,7 +230,7 @@ internal static class PagosRepository
     const string SaldosFrom = @"
 FROM inquilinos i
 CROSS JOIN LATERAL generate_series(
-  date_trunc('month', i.fecha_inicio), date_trunc('month', CURRENT_DATE), interval '1 month'
+  date_trunc('month', COALESCE(i.renta_desde, i.fecha_inicio)), date_trunc('month', CURRENT_DATE), interval '1 month'
 ) AS gs
 LEFT JOIN LATERAL (
   SELECT MAX(p.monto) AS monto, SUM(a.monto) AS total FROM pagos p LEFT JOIN abonos_pago a ON a.pago_id = p.id

@@ -140,6 +140,21 @@ public sealed class PagosTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task La_renta_solo_se_cobra_desde_renta_desde_cuando_se_difiere()
+    {
+        var (a, inq) = await Nuevo(); // contrato iniciado hace un mes
+        var desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).ToString("yyyy-MM-dd");
+        var (st, _) = await a.Put($"/api/inquilinos/{inq}", new { renta_desde = desde });
+        Assert.Equal(HttpStatusCode.OK, st);
+        var (_, s) = await a.Get($"/api/pagos/saldo/{inq}");
+        Assert.Equal(5000m, D(s!["data"]!["deuda_total"])); // el mes anterior ya no se cobra
+        Assert.Null(Fila(s, Periodo(1)));
+
+        await a.Put($"/api/inquilinos/{inq}", new { renta_desde = (string?)null });
+        Assert.Equal(10000m, D((await a.Get($"/api/pagos/saldo/{inq}")).Body!["data"]!["deuda_total"]));
+    }
+
+    [Fact]
     public async Task Saldo_acumula_los_meses_sin_pagar_desde_el_inicio_del_contrato()
     {
         var (a, inq) = await Nuevo();

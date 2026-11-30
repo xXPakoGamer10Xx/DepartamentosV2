@@ -34,7 +34,7 @@ internal static class DepositosRepository
     /// <summary>Bloquea la fila del inquilino activo del propietario para serializar repartos semanales.</summary>
     public static async Task<Row?> InquilinoActivoBloqueado(DbTx tx, string inquilinoId, string adminId) =>
         (await tx.Query(
-            "SELECT *, fecha_inicio::text AS fecha_inicio_txt FROM inquilinos WHERE id = $1 AND admin_id = $2 AND estado = 'activo' FOR UPDATE",
+            "SELECT *, COALESCE(renta_desde, fecha_inicio)::text AS fecha_inicio_txt FROM inquilinos WHERE id = $1 AND admin_id = $2 AND estado = 'activo' FOR UPDATE",
             inquilinoId, adminId)).First;
 
     /// <summary>Periodos desde el inicio del contrato hasta el mes actual (inclusive) con saldo de renta pendiente.</summary>
