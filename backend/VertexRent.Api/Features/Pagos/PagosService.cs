@@ -131,7 +131,7 @@ public static class PagosService
     /// <summary>Meses (del más antiguo al más reciente) con saldo de renta pendiente, incluido el actual.</summary>
     static async Task<List<Row>> MesesConAdeudo(string inquilinoId, AuthUser u)
     {
-        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, fecha_inicio::text AS fecha_inicio_txt")
+        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, COALESCE(renta_desde, fecha_inicio)::text AS fecha_inicio_txt")
             ?? throw new AppError("No autorizado", 403);
         return (await PagosRepository.SaldoDetalle(inquilinoId, datos.S("fecha_inicio_txt"), datos.S("renta")))
             .Where(r => r.D("saldo") > 0.005m).ToList();
@@ -145,7 +145,7 @@ public static class PagosService
     {
         if (rentaAnterior == rentaNueva) return;
         var actual = Js.CurrentPeriodo();
-        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, fecha_inicio::text AS fecha_inicio_txt, metodo_pago")
+        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, COALESCE(renta_desde, fecha_inicio)::text AS fecha_inicio_txt, metodo_pago")
             ?? throw new AppError("No autorizado", 403);
         var detalle = await PagosRepository.SaldoDetalle(inquilinoId, datos.S("fecha_inicio_txt"), rentaAnterior.ToString(System.Globalization.CultureInfo.InvariantCulture));
         foreach (var fila in detalle.Where(r => string.CompareOrdinal(r.S("periodo"), actual) < 0 && r.D("saldo") > 0.005m))
@@ -221,7 +221,7 @@ public static class PagosService
 
     public static async Task<Dictionary<string, object?>> Estado(AuthUser u, string inquilinoId)
     {
-        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, fecha_pago, fecha_inicio::text AS fecha_inicio_txt")
+        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, fecha_pago, COALESCE(renta_desde, fecha_inicio)::text AS fecha_inicio_txt")
             ?? throw new AppError("No autorizado", 403);
         var periodo = Js.CurrentPeriodo();
         var pago = await PagosRepository.PagoDe(inquilinoId, periodo);
@@ -327,7 +327,7 @@ public static class PagosService
     static async Task<Dictionary<string, object?>> RegistrarAbonoADeudaAntigua(AuthUser u, JsonObject b, Row inquilino, decimal monto)
     {
         var inquilinoId = inquilino.S("id")!;
-        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, fecha_inicio::text AS fecha_inicio_txt")
+        var datos = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, COALESCE(renta_desde, fecha_inicio)::text AS fecha_inicio_txt")
             ?? throw new AppError("Inquilino no encontrado o no autorizado", 404);
         var pendientes = (await PagosRepository.SaldoDetalle(inquilinoId, datos.S("fecha_inicio_txt"), datos.S("renta")))
             .Where(r => r.D("saldo") > 0.005m).ToList();
@@ -459,7 +459,7 @@ public static class PagosService
 
     public static async Task<Dictionary<string, object?>> SaldoInquilino(AuthUser u, string inquilinoId)
     {
-        var inq = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, fecha_inicio::text AS fecha_inicio_txt")
+        var inq = await InquilinosRepository.Accesible(inquilinoId, u, "id, renta, COALESCE(renta_desde, fecha_inicio)::text AS fecha_inicio_txt")
             ?? throw new AppError("No autorizado", 403);
         var detalle = await PagosRepository.SaldoDetalle(inquilinoId, inq.S("fecha_inicio_txt"), inq.S("renta"));
         return new() { ["deuda_total"] = detalle.Sum(r => (double)r.D("saldo")), ["detalle"] = detalle };

@@ -31,7 +31,7 @@ type OpcionDeposito = 'diferido_mensual' | 'quincenal' | 'contado_beneficio' | '
 interface FormState {
   nombre: string; depto: string; tel: string
   renta: string; rentaLetra: string; deposito: string; metodo: Metodo; diaPago: string
-  inicio: string; termino: string
+  inicio: string; termino: string; rentaDesde: string
   fiador: string; telFiador: string; observaciones: string
   depTipo: OpcionDeposito; depDia: string; depPagos: number; depFechas: string[]
   depMontoSemanal: string; depPagadoInicio: boolean
@@ -47,7 +47,7 @@ function blank(): FormState {
   const { dia } = diaYDiasDelMes()
   return {
     nombre: '', depto: '', tel: '', renta: '', rentaLetra: '', deposito: '', metodo: 'efectivo', diaPago: String(dia),
-    inicio, termino: toISO(addOneYear(new Date(`${inicio}T12:00:00`))), fiador: '', telFiador: '', observaciones: '',
+    inicio, rentaDesde: '', termino: toISO(addOneYear(new Date(`${inicio}T12:00:00`))), fiador: '', telFiador: '', observaciones: '',
     depTipo: 'contado_beneficio', depDia: String(dia), depPagos: 3, depFechas: [],
     depMontoSemanal: String(MONTO_SEMANAL_DEFAULT), depPagadoInicio: true,
   }
@@ -83,7 +83,7 @@ function fromInquilino(d: Inquilino, mode: 'edit' | 'copy'): FormState {
     ...base, ...common,
     depto: String(d.depto_numero ?? ''), deposito: String(Math.round(Number(d.deposito) || 0)),
     diaPago,
-    inicio: iso10(d.fecha_inicio), termino: iso10(d.fecha_termino), observaciones: d.observaciones || '',
+    inicio: iso10(d.fecha_inicio), rentaDesde: iso10(d.renta_desde), termino: iso10(d.fecha_termino), observaciones: d.observaciones || '',
     depTipo,
     depDia: depTipo === 'diferido_mensual' ? primerDia : diaPago,
     depPagos,
@@ -293,7 +293,7 @@ function Formulario({
       const payload = {
         nombre_completo: f.nombre.trim(), depto_numero: Number(f.depto), tel_arrendatario: f.tel,
         renta: Number(f.renta), renta_letra: f.rentaLetra, deposito: Number(f.deposito),
-        fecha_pago: normalizeFechaPago(buildFechaPago(f.diaPago || '1')), fecha_inicio: f.inicio, fecha_termino: f.termino,
+        fecha_pago: normalizeFechaPago(buildFechaPago(f.diaPago || '1')), fecha_inicio: f.inicio, renta_desde: f.rentaDesde && f.rentaDesde > f.inicio ? f.rentaDesde : null, fecha_termino: f.termino,
         fiador_nombre: f.fiador.trim(), fiador_telefono: f.telFiador, observaciones: f.observaciones,
         metodo_pago: f.metodo,
         deposito_tipo: f.depTipo,
@@ -392,6 +392,11 @@ function Formulario({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input label="Fecha de inicio *" type="date" value={f.inicio} onChange={e => setInicio(e.target.value)} />
               <Input label="Fecha de término *" type="date" value={f.termino} onChange={e => set('termino', e.target.value)} />
+              <div className="sm:col-span-2">
+                <Input label="La renta empieza a cobrarse el (opcional)" type="date" value={f.rentaDesde} min={f.inicio}
+                  onChange={e => set('rentaDesde', e.target.value)} />
+                <p className="mt-1 text-xs text-muted">Déjalo vacío si la renta corre desde la fecha de inicio. Úsalo si entra antes y la renta arranca en un mes posterior (por ejemplo, solo pagó el depósito).</p>
+              </div>
             </div>
           </Seccion>
 

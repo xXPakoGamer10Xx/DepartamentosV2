@@ -52,6 +52,17 @@ public static class InquilinosService
     public static async Task<Row> PorId(AuthUser u, string id) =>
         await InquilinosRepository.PorIdConHistorial(u.Id, id) ?? throw new AppError("Inquilino no encontrado", 404);
 
+    /// <summary>Fecha desde la que corre la renta; vacío o igual al inicio del contrato = sin diferir (null).</summary>
+    static string? RentaDesde(JsonObject b, object? fechaInicio)
+    {
+        var d = Inputs.Fecha(b["renta_desde"], "renta_desde");
+        if (d is null) return null;
+        var ini = fechaInicio is JsonNode n ? Js.Str(n) : fechaInicio?.ToString();
+        if (DateTime.TryParse(ini, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var i)
+            && DateTime.Parse(d, System.Globalization.CultureInfo.InvariantCulture) <= i.Date) return null;
+        return d;
+    }
+
     // ── Alta ─────────────────────────────────────────────────────────────────
     public static async Task<Row> Crear(AuthUser u, string? ip, JsonObject b)
     {
@@ -88,7 +99,8 @@ public static class InquilinosService
             DepTipo: depTipo, DepFechas: depFechas.ToJsonString(), Metodo: metodo,
             Domicilio: Texto(b, "domicilio"), Identificacion: Texto(b, "identificacion"),
             EmailContacto: Texto(b, "email_contacto"), FiadorDomicilio: Texto(b, "fiador_domicilio"),
-            DepMontoSemanal: depMontoSemanal));
+            DepMontoSemanal: depMontoSemanal,
+            RentaDesde: RentaDesde(b, fechaInicio)));
 
         if (EsBoolTrue(b, "deposito_pagado_inicio", "depositoPagadoInicio") && creado.D("deposito") > 0m)
         {
@@ -148,7 +160,8 @@ public static class InquilinosService
             Domicilio: TextoUpd(b, "domicilio", cur), Identificacion: TextoUpd(b, "identificacion", cur),
             EmailContacto: TextoUpd(b, "email_contacto", cur), FiadorDomicilio: TextoUpd(b, "fiador_domicilio", cur),
             Estado: b["estado"] is null ? cur.S("estado") : b["estado"],
-            DepMontoSemanal: depMontoSemanal));
+            DepMontoSemanal: depMontoSemanal,
+            RentaDesde: b.ContainsKey("renta_desde") ? RentaDesde(b, Or("fecha_inicio", "fechaInicio") ?? cur.S("fecha_inicio")) : cur.S("renta_desde")));
 
         // Si cambió la renta, el mes actual y los siguientes sin pagar toman la nueva (los atrasados conservan la anterior).
         if (cur.D("renta") != actualizado.D("renta"))

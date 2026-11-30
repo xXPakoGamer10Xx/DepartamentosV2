@@ -62,6 +62,7 @@ export interface Inquilino {
   renta_letra: string
   fecha_pago: string
   fecha_inicio: string
+  renta_desde?: string | null
   fecha_termino: string
   fiador_nombre: string | null
   tel_arrendatario: string | null

@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { useToast } from '../../components/ui/Toast'
 import { api } from '../../lib/api'
@@ -25,7 +26,8 @@ const ACCION = { crear: 'Alta', editar: 'Edición', eliminar: 'Baja' } as Record
 
 export default function InquilinoDetalle() {
   const { id = '' } = useParams()
-  const { can } = useAuth()
+  const { user, can } = useAuth()
+  const esAdmin = user?.rol === 'admin'
   const navigate = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
@@ -43,6 +45,16 @@ export default function InquilinoDetalle() {
       else guardarBlob(blob, `contrato_${inq?.depto_numero}_${(inq?.nombre_completo ?? '').replace(/\s+/g, '_')}.${formato}`)
     },
     onError: e => toast(e instanceof Error ? e.message : 'No se pudo descargar', 'error'),
+  })
+  const depto = useQuery({ queryKey: ['departamento', inq?.depto_numero], queryFn: async () => (await api.getDepartamento(inq!.depto_numero)).data, enabled: esAdmin && !!inq })
+  const cuentas = useQuery({ queryKey: ['cuentas'], queryFn: async () => (await api.getCuentas()).data, enabled: esAdmin })
+  const asignarCuenta = useMutation({
+    mutationFn: (cuenta: string | null) => api.asignarCuentaDepto(inq!.depto_numero, cuenta),
+    onSuccess: () => {
+      toast('Cuenta asignada', 'success')
+      void qc.invalidateQueries({ queryKey: ['departamento'] }); void qc.invalidateQueries({ queryKey: ['departamentos'] }); void qc.invalidateQueries({ queryKey: ['cuentas'] })
+    },
+    onError: e => toast(e instanceof Error ? e.message : 'No se pudo asignar la cuenta', 'error'),
   })
   const saldo = useQuery({ queryKey: ['saldo', id], queryFn: async () => (await api.getSaldoInquilino(id)).data, enabled: can('pagos') && !!inq })
 
@@ -101,6 +113,7 @@ export default function InquilinoDetalle() {
         <Seccion titulo="Contrato" icon={<CalendarDays className="size-4" />}>
           <Fila label="Inicio" value={fecha(inq.fecha_inicio)} />
           <Fila label="Término" value={fecha(inq.fecha_termino)} />
+          {inq.renta_desde && <Fila label="La renta empieza" value={fecha(inq.renta_desde)} />}
           <Fila label="Renta en letra" value={inq.renta_letra || '—'} />
           <Fila label="Estado" value={inq.estado} />
           {can('contratos') && (
@@ -120,6 +133,16 @@ export default function InquilinoDetalle() {
 
         <Seccion titulo="Pagos y depósito" icon={<Wallet className="size-4" />}>
           <Fila label="Método de pago" value={inq.metodo_pago ? METODO[inq.metodo_pago] : '—'} />
+          {esAdmin && inq.metodo_pago !== 'efectivo' && depto.data && (
+            <div className="space-y-1.5 text-sm">
+              <span className="text-fg-2">Cuenta para transferencias</span>
+              <Select aria-label="Cuenta bancaria" value={depto.data.cuenta_bancaria_id ?? ''} disabled={asignarCuenta.isPending || cuentas.isLoading} onChange={e => asignarCuenta.mutate(e.target.value || null)}>
+                <option value="">Usar la cuenta predeterminada</option>
+                {cuentas.data?.filter(c => c.activo).map(c => <option key={c.id} value={c.id}>{c.alias || c.banco_nombre || 'Cuenta'}{c.es_predeterminada ? ' (predeterminada)' : ''} — ····{c.banco_clabe?.slice(-4)}</option>)}
+              </Select>
+              <p className="text-xs text-muted">Se asigna al Depto {inq.depto_numero}: es la cuenta que verá el inquilino.</p>
+            </div>
+          )}
           <Fila label="Depósito" value={<span className="tabular-nums">{deposito > 0 ? money(deposito) : 'Sin depósito'}</span>} />
           {deposito > 0 && (
             <Fila
