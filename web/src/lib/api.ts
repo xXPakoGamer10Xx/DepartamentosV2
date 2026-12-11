@@ -77,6 +77,8 @@ export const api = {
   changePassword: (passwordActual: string, passwordNueva: string) =>
     request<{ token: string }>('POST', '/auth/change-password', { passwordActual, passwordNueva }),
 
+  crearTokenMcp: () => request<{ token: string; expira_en: string }>('POST', '/auth/mcp-token'),
+
   // ── Inquilinos ──────────────────────────────────────────────────────────
   getMiDepto: () => request<Inquilino | null>('GET', '/inquilinos/mi-depto'),
   getInquilinos: (p?: { search?: string; estado?: string; depto?: string }) => request<Inquilino[]>('GET', '/inquilinos', undefined, p),
