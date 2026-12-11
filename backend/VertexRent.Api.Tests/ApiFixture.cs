@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -29,7 +30,9 @@ public sealed class ApiFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("JWT_SECRET", "secreto-de-pruebas-con-mas-de-32-caracteres-aleatorios");
         Environment.SetEnvironmentVariable("PLATFORM_ADMIN_EMAILS", PlatformEmail);
         Environment.SetEnvironmentVariable("BACKUP_CRON", "0 0 1 1 *");
-        _factory = new WebApplicationFactory<Program>();
+        // El MCP llama a la API por loopback; en pruebas ese cliente es el del servidor en memoria.
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            b.ConfigureServices(s => s.AddSingleton<McpHttp>(_ => () => _factory.CreateClient())));
         _ = _factory.Server; // fuerza el arranque (migraciones incluidas)
     }
 
