@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, CalendarDays, CreditCard, Download, Eye, FilePlus2, FileText, History, Package, Pencil, Phone, ShieldCheck, UserMinus, Wallet } from 'lucide-react'
+import { Building2, CalendarDays, CreditCard, Download, Eye, FilePlus2, FileText, History, Package, Pencil, Phone, RefreshCw, ShieldCheck, UserMinus, Wallet } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
@@ -17,6 +17,7 @@ import { abrirPdf, guardarBlob } from '../../lib/file'
 import { useAuth } from '../../lib/auth'
 import { fecha, fechaHora, iniciales, money, num } from '../../lib/format'
 import { GenerarContratoModal } from './contratos/GenerarContratoModal'
+import { RenovarContratoModal } from './RenovarContratoModal'
 import { useEstadosPago } from '../../lib/estadoPago'
 import { estadoChip, vencimiento } from '../../lib/estadoInquilino'
 import { nombreVisible } from '../../lib/nombre'
@@ -33,6 +34,7 @@ export default function InquilinoDetalle() {
   const toast = useToast()
   const [baja, setBaja] = useState(false)
   const [generar, setGenerar] = useState(false)
+  const [renovar, setRenovar] = useState(false)
   const puedeEditar = can('inquilinos.editar')
   const pagos = useEstadosPago(can('pagos'))
 
@@ -83,6 +85,7 @@ export default function InquilinoDetalle() {
         actions={<div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <div className="col-span-2 sm:col-span-1"><Badge tone={chip.tone}>{chip.label}</Badge></div>
           {can('contratos') && activo && <Button icon={<FilePlus2 className="size-4" />} className="col-span-2 h-10 px-4" onClick={() => setGenerar(true)}>Generar contrato</Button>}
+          {puedeEditar && activo && <Button variant="secondary" icon={<RefreshCw className="size-4" />} className="h-10 w-full px-4 sm:w-auto" onClick={() => setRenovar(true)}>Renovar contrato</Button>}
           {puedeEditar && activo && <Link to={`/inquilinos/${inq.id}/editar`} className="block"><Button variant="secondary" icon={<Pencil className="size-4" />} className="h-10 w-full px-4 sm:w-auto">Editar</Button></Link>}
           {puedeEditar && activo && <Button variant="danger" icon={<UserMinus className="size-4" />} className="h-10 w-full px-4 sm:w-auto" onClick={() => { darDeBaja.reset(); setBaja(true) }}>Dar de baja</Button>}
           {puedeEditar && !activo && <Link to={`/inquilinos/nuevo?desde=${inq.id}`}><Button className="h-10 px-4">Nuevo contrato</Button></Link>}
@@ -207,6 +210,7 @@ export default function InquilinoDetalle() {
       </div>
 
       <GenerarContratoModal inquilinoId={generar ? id : null} onClose={() => setGenerar(false)} />
+      {renovar && <RenovarContratoModal open inquilino={inq} onClose={() => setRenovar(false)} />}
 
       <ConfirmDialog open={baja} title="Dar de baja" confirmLabel="Dar de baja" loading={darDeBaja.isPending}
         error={darDeBaja.error instanceof Error ? darDeBaja.error.message : null}

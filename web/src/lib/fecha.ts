@@ -25,3 +25,12 @@ export function diaYDiasDelMes(): { dia: number; dim: number } {
   const hoy = new Date()
   return { dia: hoy.getDate(), dim: new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate() }
 }
+
+/** Fecha `AAAA-MM-DD` más `meses` meses (ajusta al último día si el mes destino es más corto). */
+export function sumarMeses(iso: string, meses: number): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  const destino = new Date(Date.UTC(y, m - 1 + meses, 1))
+  const ultimo = new Date(Date.UTC(destino.getUTCFullYear(), destino.getUTCMonth() + 1, 0)).getUTCDate()
+  destino.setUTCDate(Math.min(d, ultimo))
+  return destino.toISOString().slice(0, 10)
+}
