@@ -17,7 +17,12 @@ public static class McpEndpoints
     static readonly string[] Versiones = ["2025-06-18", "2025-03-26", "2024-11-05"];
     const int MaxChars = 60_000;
     // Campos pesados o sensibles que nunca le sirven a un asistente (imágenes en base64, HTML de contratos).
-    static readonly HashSet<string> Omitir = ["contrato_html", "comprobante_url", "avatar_url", "password", "password_hash"];
+    static readonly HashSet<string> Omitir = new(["contrato_html", "comprobante_url", "avatar_url", "password", "token_version"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Además de la lista: todo campo que sea un token, hash, secreto o clave (invitation_token, qr_token, *_hash…) se omite.</summary>
+    static bool Sensible(string k) =>
+        Omitir.Contains(k) || k.EndsWith("_token", StringComparison.OrdinalIgnoreCase) || k.EndsWith("_hash", StringComparison.OrdinalIgnoreCase)
+        || k.Contains("secret", StringComparison.OrdinalIgnoreCase) || k.Contains("password", StringComparison.OrdinalIgnoreCase);
 
     public static void Map(WebApplication app)
     {
@@ -163,7 +168,7 @@ public static class McpEndpoints
             case JsonObject o:
                 foreach (var k in o.Select(kv => kv.Key).ToList())
                 {
-                    if (Omitir.Contains(k)) o.Remove(k); else Limpiar(o[k]);
+                    if (Sensible(k)) o.Remove(k); else Limpiar(o[k]);
                 }
                 return o;
             case JsonArray a:

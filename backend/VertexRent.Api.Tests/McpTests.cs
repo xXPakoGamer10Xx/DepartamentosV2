@@ -84,6 +84,8 @@ public sealed class McpTests(ApiFixture api)
         Assert.False(err);
         Assert.Contains("Inquilino Prueba", txt);
         Assert.DoesNotContain("contrato_html", txt);
+        Assert.DoesNotContain("invitation_token", txt);
+        Assert.DoesNotContain("invitation_token", (await Tool(ta, "detalle_inquilino", new { id })).Texto);
         Assert.False((await Tool(ta, "detalle_inquilino", new { id })).Error);
         Assert.False((await Tool(ta, "saldo_de_renta", new { id })).Error);
 
