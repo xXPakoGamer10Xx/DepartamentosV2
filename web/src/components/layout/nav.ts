@@ -1,5 +1,5 @@
 import {
-  BarChart3, Building2, CreditCard, FileCheck, FileText, LayoutGrid, MessageSquare, ScanLine, Settings, Users, Wallet,
+  BarChart3, Building2, CreditCard, FileCheck, FileText, LayoutGrid, MessageSquare, ScanLine, Settings, Sparkles, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import type { Permiso, Rol } from '../../lib/types'
@@ -29,6 +29,7 @@ const gestion: NavItem[] = [
   { to: '/reportes', label: 'Reportes', icon: BarChart3, color: '#8B5CF6', permiso: 'reportes', bottom: true },
   { to: '/cuentas', label: 'Cuentas', icon: Wallet, color: '#10B981', permiso: 'cuentas' },
   { to: '/tickets', label: 'Tickets', icon: MessageSquare, color: '#EF4444', permiso: 'tickets', conApp: true },
+  { to: '/conectar-ia', label: 'Conectar con IA', icon: Sparkles, color: '#8B5CF6' },
   { to: '/configuracion', label: 'Configuración', icon: Settings, color: '#6B7280', adminOnly: true },
 ]
 
@@ -36,6 +37,7 @@ const inquilino: NavItem[] = [
   { to: '/', label: 'Inicio', icon: LayoutGrid, color: '#3B82F6' },
   { to: '/pagos', label: 'Mis pagos', icon: CreditCard, color: '#10B981' },
   { to: '/tickets', label: 'Tickets', icon: MessageSquare, color: '#EF4444' },
+  { to: '/conectar-ia', label: 'Conectar con IA', icon: Sparkles, color: '#8B5CF6' },
 ]
 
 export const navFor = (rol: Rol): NavItem[] => (rol === 'inquilino' ? inquilino : gestion)

@@ -27,6 +27,7 @@ const Comprobantes = lazy(() => import('./pages/admin/Comprobantes'))
 const Reportes = lazy(() => import('./pages/admin/Reportes'))
 const Scan = lazy(() => import('./pages/admin/Scan'))
 const AdminTickets = lazy(() => import('./pages/admin/AdminTickets'))
+const ConectarIA = lazy(() => import('./pages/ConectarIA'))
 const Configuracion = lazy(() => import('./pages/admin/Configuracion'))
 const Contratos = lazy(() => import('./pages/admin/contratos/Contratos'))
 const PlantillaAsistente = lazy(() => import('./pages/admin/contratos/PlantillaAsistente'))
@@ -95,6 +96,7 @@ export default function App() {
           <Route path="contratos/plantillas/nueva" element={<Guard permiso="contratos" adminOnly><PlantillaAsistente /></Guard>} />
           <Route path="contratos/plantillas/:id" element={<Guard permiso="contratos" adminOnly><PlantillaAsistente /></Guard>} />
           <Route path="scan" element={<Guard permiso="pagos.marcar" conApp><Scan /></Guard>} />
+          <Route path="conectar-ia" element={<ConectarIA />} />
           <Route path="configuracion" element={<Guard adminOnly><Configuracion /></Guard>} />
         </Route>
 
