@@ -246,3 +246,19 @@ A continuación se detallan los endpoints principales expuestos por el backend:
 ---
 
 Desarrollado con dedicación y enfoque profesional para simplificar la gestión diaria de departamentos. 🏢
+
+## MCP (consultas con Claude, ChatGPT o Gemini)
+
+El backend expone un servidor MCP **de solo lectura** en `POST /mcp` (Streamable HTTP, sin estado). No hay herramientas que modifiquen datos.
+Cada persona usa **su propio token**, así que ve exactamente lo que su rol y permisos permiten (el administrador todo; un colaborador solo
+lo de sus permisos; un inquilino solo lo suyo). Las herramientas llaman a la API existente, que es quien aplica permisos y aislamiento.
+
+1. Inicia sesión en la app (o `POST /api/auth/login`) y pide tu token MCP:
+   `curl -X POST <URL>/api/auth/mcp-token -H "Authorization: Bearer <tu sesión>"` → dura 90 días (`MCP_TOKEN_EXPIRES_IN`).
+   Solo sirve en `/mcp` y deja de valer si cambias tu contraseña o se desactiva tu cuenta.
+2. Conéctalo:
+   - **Claude Code:** `claude mcp add --transport http depas <URL>/mcp --header "Authorization: Bearer <token MCP>"`
+   - **Clientes que solo hablan stdio (p. ej. Claude Desktop):** `npx mcp-remote <URL>/mcp --header "Authorization: Bearer <token MCP>"`
+3. Pregunta: «¿quién no ha pagado este mes?», «¿cuánto debe el depto 9?», «¿cuánto cobré por mes en 2026?».
+
+ChatGPT y Gemini en la nube necesitan una URL pública con HTTPS; en red local solo funcionan los clientes que corren en tu equipo.

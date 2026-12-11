@@ -62,6 +62,10 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
 // Un solo pool de conexiones para toda la app; el contenedor lo cierra al apagar.
 builder.Services.AddSingleton<IDb>(_ => Database.DesdeEntorno());
 
+// MCP (solo lectura): llama a la propia API por loopback con la sesión de quien pregunta.
+var mcpCliente = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(30) };
+builder.Services.AddSingleton<McpHttp>(_ => () => mcpCliente);
+
 builder.Services.AddHostedService<SchedulerService>();
 builder.Services.AddHostedService<BackupCronService>();
 
@@ -232,6 +236,7 @@ InviteCodesEndpoints.Map(app);
 DepositosEndpoints.Map(app);
 ReportesEndpoints.Map(app);
 ContratosEndpoints.Map(app);
+McpEndpoints.Map(app);
 
 // Frontend estático (SPA) con fallback a index.html
 var publicPath = Path.Combine(AppContext.BaseDirectory, "public");
