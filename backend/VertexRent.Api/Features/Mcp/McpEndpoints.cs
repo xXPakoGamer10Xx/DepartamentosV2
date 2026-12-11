@@ -155,6 +155,7 @@ public static class McpEndpoints
         var copia = (JsonObject)o.DeepClone(); copia.Remove("success"); return copia;
     }
 
+    /// <summary>Quita campos pesados/sensibles EN EL LUGAR (reasignar un nodo que ya tiene padre lanza excepción).</summary>
     static JsonNode? Limpiar(JsonNode? n)
     {
         switch (n)
@@ -162,11 +163,11 @@ public static class McpEndpoints
             case JsonObject o:
                 foreach (var k in o.Select(kv => kv.Key).ToList())
                 {
-                    if (Omitir.Contains(k)) o.Remove(k); else o[k] = Limpiar(o[k]);
+                    if (Omitir.Contains(k)) o.Remove(k); else Limpiar(o[k]);
                 }
                 return o;
             case JsonArray a:
-                for (var i = 0; i < a.Count; i++) a[i] = Limpiar(a[i]);
+                foreach (var x in a) Limpiar(x);
                 return a;
             default: return n;
         }
