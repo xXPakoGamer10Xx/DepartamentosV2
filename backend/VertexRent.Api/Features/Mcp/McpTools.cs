@@ -8,7 +8,11 @@ internal sealed record McpParam(string Name, string Kind, string Desc, bool Requ
 /// propietario los aplica la propia API con la sesión de quien pregunta; aquí no se duplica ninguna regla.
 /// Para = quién la ve en tools/list: "staff" (admin/cobrador), "inquilino" o "todos".
 /// </summary>
-internal sealed record McpTool(string Name, string Desc, string Path, string Para, params McpParam[] Params);
+internal sealed record McpTool(string Name, string Desc, string Path, string Para, params McpParam[] Params)
+{
+    /// <summary>Herramienta combinada: calcula con varias consultas en lugar de reenviar un solo GET.</summary>
+    public McpHandler? Handler { get; init; }
+}
 
 internal static class McpCatalogo
 {
@@ -38,6 +42,19 @@ internal static class McpCatalogo
         new("listar_cuotas_extra", "Cuotas extra (cargos adicionales a la renta). Solo administrador.", "/api/cuotas", "staff",
             new("inquilino_id", "uuid", "Filtra por inquilino."), new("estado", "string", "Estado de la cuota.")),
         new("resumen_de_contratos", "Cuántos contratos hay generados y cuáles están por vencer.", "/api/contratos/resumen", "staff"),
+
+                // ── Combinadas: respuestas directas a lo que se pregunta a diario ────
+        new("morosos", "A quién cobrar: inquilinos con renta vencida, con teléfono, monto y días de atraso, del más atrasado al menos. Úsala para redactar recordatorios de cobranza.", "", "staff") { Handler = McpCompuestas.Morosos },
+        new("contratos_por_vencer", "Contratos que terminan pronto (o ya vencieron), con teléfono y renta.", "", "staff",
+            new McpParam("dias", "integer", "Ventana en días (por defecto 60, máximo 365).")) { Handler = McpCompuestas.ContratosPorVencer },
+        new("pagos_de_la_semana", "Quién tiene que pagar en los próximos días y aún no cubre su renta (por defecto 7 días).", "", "staff",
+            new McpParam("dias", "integer", "Días hacia adelante (1 a 31).")) { Handler = McpCompuestas.PagosDeLaSemana },
+        new("resumen_del_mes", "Cómo va el mes: renta esperada, cobrado, pendiente, porcentaje, cuántos pagaron, deuda vencida y ocupación.", "", "staff") { Handler = McpCompuestas.ResumenDelMes },
+        new("grafica_ingresos_mensuales", "Gráfica de barras del dinero cobrado cada mes de un año. Devuelve los datos y un enlace a la imagen.", "", "staff", Anio) { Handler = McpCompuestas.GraficaIngresos },
+        new("grafica_deuda_por_departamento", "Gráfica de barras del saldo pendiente por departamento. Devuelve los datos y un enlace a la imagen.", "", "staff") { Handler = McpCompuestas.GraficaDeuda },
+        new("bitacora_mcp", "Quién consultó qué por el MCP y cuándo (solo administrador).", "", "staff", new McpParam("limite", "integer", "Cuántos registros (1 a 200, por defecto 50).")) { Handler = McpCompuestas.Bitacora },
+        new("datos_para_pagar", "Cómo pagar la renta: cuenta (CLABE) para transferir, monto, día de pago y adeudo. Un inquilino ve la suya; el administrador indica el depto.", "", "todos",
+            new McpParam("depto", "integer", "Número de departamento (solo administrador/colaborador).")) { Handler = McpCompuestas.DatosParaPagar },
 
         // ── Inquilino ────────────────────────────────────────────────────────
         new("mi_departamento", "Mi departamento, contrato, renta y fecha de pago. Incluye mi id de inquilino para las demás consultas.", "/api/inquilinos/mi-depto", "inquilino"),

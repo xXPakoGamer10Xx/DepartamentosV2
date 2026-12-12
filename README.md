@@ -263,3 +263,12 @@ solo (hasta 90 días desde que iniciaste sesión); cambiar la contraseña o desa
 `npx mcp-remote <URL>/mcp --header "Authorization: Bearer <token MCP>"`.
 
 Ejemplos: «¿quién no ha pagado este mes?», «¿cuánto debe el depto 9?», «¿cuánto cobré por mes en 2026?».
+
+### Herramientas del MCP
+
+Además de consultas directas (inquilinos, departamentos, pagos, saldos, depósitos, tickets, reportes), hay herramientas combinadas que calculan la respuesta:
+`morosos` (a quién cobrar, con teléfono y días de atraso), `contratos_por_vencer`, `pagos_de_la_semana`, `resumen_del_mes`, `datos_para_pagar`
+(CLABE, monto y día de pago; el inquilino ve la suya) y `bitacora_mcp` (solo admin).
+`grafica_ingresos_mensuales` y `grafica_deuda_por_departamento` devuelven los datos y un enlace a una imagen SVG (`/mcp/grafica?t=…`)
+firmada y válida 2 horas; no requiere sesión ni toca la base. Cada consulta queda en la bitácora (tabla `auditoria`, accion `consulta`, tabla `mcp`;
+se guarda la herramienta y sus parámetros, nunca el resultado).

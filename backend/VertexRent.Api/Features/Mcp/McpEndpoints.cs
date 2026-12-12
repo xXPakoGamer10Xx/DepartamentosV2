@@ -85,7 +85,7 @@ public static class McpEndpoints
                         ["protocolVersion"] = Versiones.Contains(pedida) ? pedida : Versiones[0],
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
                         ["serverInfo"] = new JsonObject { ["name"] = "nethrent", ["version"] = "1.0.0" },
-                        ["instructions"] = "Consulta de solo lectura de rentas, pagos, inquilinos y departamentos. No puede modificar nada. Los montos están en pesos mexicanos.",
+                        ["instructions"] = "Consulta de solo lectura de rentas, pagos, inquilinos y departamentos. No puede modificar nada. Montos en pesos mexicanos. Para '¿a quién cobro?' o mensajes de cobranza usa morosos; para vencimientos, contratos_por_vencer y pagos_de_la_semana; para el mes, resumen_del_mes; para gráficas, las herramientas grafica_* (devuelven datos y un enlace a una imagen).",
                     });
                 case "ping":
                     return Respuesta(id, null, new JsonObject());
@@ -125,6 +125,28 @@ public static class McpEndpoints
         if (tool is null || !McpCatalogo.Visible(tool, rol)) throw new AppError($"Herramienta desconocida: {nombre}", 400);
         var args = prm?["arguments"] as JsonObject ?? new JsonObject();
 
+        var p = (JsonObject)c.Items["__mcp"]!;
+        var userId = Js.Str(p["id"]) ?? "";
+        // Tope de consultas por persona (cada una dispara varias llamadas internas).
+        if (!RateLimits.Mcp.Hit($"mcp:{userId}")) throw new AppError(RateLimits.Mcp.Message, 429);
+
+        var r = await Ejecutar(c, rol, tool, args);
+        // Bitácora: quién consultó qué (nunca el resultado). Solo parámetros DECLARADOS por la herramienta, sin caracteres de control
+        // y truncados: el texto del llamante no puede ni inflar ni hacer fallar el registro.
+        var visibles = new JsonObject();
+        foreach (var prm2 in tool.Params)
+            if (args[prm2.Name] is JsonValue jv)
+            {
+                var limpio = new string(jv.ToString().Where(ch => !char.IsControl(ch)).ToArray());
+                visibles[prm2.Name] = limpio.Length > 100 ? limpio[..100] + "…" : limpio;
+            }
+        await Audit.Log(new AuthUser { Id = userId }, Api.Ip(c), "mcp", "consulta", null!, null,
+            new { herramienta = tool.Name, parametros = visibles, ok = r["isError"]?.GetValue<bool>() != true });
+        return r;
+    }
+
+    static async Task<JsonObject> Ejecutar(HttpContext c, string rol, McpTool tool, JsonObject args)
+    {
         var ruta = tool.Path; var query = new List<string>();
         foreach (var p in tool.Params)
         {
@@ -138,7 +160,25 @@ public static class McpEndpoints
         }
         if (query.Count > 0) ruta += "?" + string.Join('&', query);
 
-        // Sesión normal de 60 s con los datos ya verificados del token MCP; la API decide qué puede ver.
+        try
+        {
+            JsonNode? dato;
+            if (tool.Handler is { } h)
+            {
+                var ctx = new McpCtx(r => Obtener(c, r), rol, Js.Str(((JsonObject)c.Items["__mcp"]!)["id"]) ?? "", McpOAuth.Emisor(c));
+                dato = await h(ctx, args);
+            }
+            else dato = await Obtener(c, ruta);
+            var txt = Limpiar(dato)?.ToJsonString(Api.JsonOpts) ?? "null";
+            if (txt.Length > MaxChars) txt = txt[..MaxChars] + "\n…(resultado recortado; usa filtros para acotar la consulta)";
+            return Texto(txt, false);
+        }
+        catch (AppError e) { return Texto(e.Message, true); }
+    }
+
+    /// <summary>GET a la propia API con una sesión de 60 s construida con los datos ya verificados del token MCP; la API decide qué puede ver.</summary>
+    static async Task<JsonNode?> Obtener(HttpContext c, string ruta)
+    {
         var sesion = (JsonObject)((JsonObject)c.Items["__mcp"]!).DeepClone();
         sesion.Remove("scope");
         var http = ((McpHttp)c.RequestServices.GetRequiredService(typeof(McpHttp)))();
@@ -153,12 +193,9 @@ public static class McpEndpoints
         if (!rs.IsSuccessStatusCode)
         {
             var m = Js.Str(json?["message"]) ?? rs.StatusCode.ToString();
-            return Texto(rs.StatusCode == HttpStatusCode.Forbidden ? $"Sin permiso: {m}" : m, true);
+            throw new AppError(rs.StatusCode == HttpStatusCode.Forbidden ? $"Sin permiso: {m}" : m, (int)rs.StatusCode);
         }
-        var dato = json is JsonObject o && o.ContainsKey("success") ? Limpiar(QuitarSuccess(o)) : Limpiar(json);
-        var txt = dato?.ToJsonString(Api.JsonOpts) ?? "null";
-        if (txt.Length > MaxChars) txt = txt[..MaxChars] + "\n…(resultado recortado; usa filtros para acotar la consulta)";
-        return Texto(txt, false);
+        return json is JsonObject o && o.ContainsKey("success") ? QuitarSuccess(o) : json;
     }
 
     static JsonNode? QuitarSuccess(JsonObject o)
