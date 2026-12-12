@@ -112,6 +112,18 @@ public sealed class McpOAuthTests(ApiFixture api)
     }
 
     [Fact]
+    public async Task Registro_acepta_las_seis_redirecciones_que_manda_Gemini_y_rechaza_mas_de_diez()
+    {
+        var http = api.NewClientNoRedirect();
+        var google = new[] { "sandbox", "test", "" }.SelectMany(h => new[] { "r", "a" }.Select(t =>
+            $"https://oauth-redirect{(h == "" ? "" : "-" + h)}.googleusercontent.com/{t}/user_bound_custom-mcp-abc123")).ToArray();
+        Assert.Equal(6, google.Length);
+        Assert.Equal(HttpStatusCode.Created, (await http.PostAsJsonAsync("/oauth/register", new { client_name = "Gemini", redirect_uris = google })).StatusCode);
+        var once = Enumerable.Range(0, 11).Select(i => $"https://x{i}.example/cb").ToArray();
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/oauth/register", new { redirect_uris = once })).StatusCode);
+    }
+
+    [Fact]
     public async Task Registro_y_autorizacion_rechazan_redirecciones_inseguras_o_no_registradas()
     {
         var http = api.NewClientNoRedirect();
