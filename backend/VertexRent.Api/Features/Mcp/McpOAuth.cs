@@ -61,7 +61,11 @@ public static class McpOAuth
         var b = await Api.Body(c);
         var uris = (b["redirect_uris"] as JsonArray)?.Select(x => Js.Str(x) ?? "").ToList() ?? [];
         if (uris.Count is 0 or > 5 || uris.Any(u => !RedirectValido(u)))
+        {
+            // Diagnóstico: son URLs públicas del cliente, no secretos.
+            Console.Error.WriteLine($"oauth/register rechazado: ct={c.Request.ContentType} uris=[{string.Join(" | ", uris)}] claves=[{string.Join(",", b.Select(k => k.Key))}]");
             return Api.Json(new { error = "invalid_redirect_uri", error_description = "redirect_uris debe usar https (o http en localhost), sin fragmento." }, 400);
+        }
         // Autodeclarado: se quitan caracteres de control, de dirección (bidi) y lo que parezca un enlace.
         var nombre = new string((Js.Str(b["client_name"]) ?? "").Where(ch => !char.IsControl(ch) && ch is not ('\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069')) && ch is not ('<' or '>' or '/' or ':')).ToArray()).Trim();
         if (nombre.Length == 0) nombre = "Asistente de IA";
@@ -105,6 +109,8 @@ public static class McpOAuth
     static IResult Formulario(HttpContext c, Peticion p, string? error)
     {
         var cli = Cliente(p);
+        if (cli == null || p.Error != null)
+            Console.Error.WriteLine($"oauth/authorize rechazado: motivo={(p.Error ?? (Jwt.Verify(p.ClientId) == null ? "client_id no es de este servidor" : "redirect_uri no coincide"))} redirect_uri={p.RedirectUri}");
         if (cli == null || p.Error != null) return Pagina("No se puede continuar", $"<p class='err'>{E(p.Error ?? "Solicitud de conexión inválida o expirada. Vuelve a intentarlo desde el asistente.")}</p>", 400);
         var host = new Uri(p.RedirectUri).IdnHost;   // punycode: un dominio con letras parecidas se ve como xn--…
         var conocido = Conocidos.Any(d => host == d || host.EndsWith("." + d));
