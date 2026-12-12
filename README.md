@@ -250,15 +250,16 @@ Desarrollado con dedicación y enfoque profesional para simplificar la gestión 
 ## MCP (consultas con Claude, ChatGPT o Gemini)
 
 El backend expone un servidor MCP **de solo lectura** en `POST /mcp` (Streamable HTTP, sin estado). No hay herramientas que modifiquen datos.
-Cada persona usa **su propio token**, así que ve exactamente lo que su rol y permisos permiten (el administrador todo; un colaborador solo
+Cada persona entra con **su propia cuenta**, así que ve exactamente lo que su rol y permisos permiten (el administrador todo; un colaborador solo
 lo de sus permisos; un inquilino solo lo suyo). Las herramientas llaman a la API existente, que es quien aplica permisos y aislamiento.
 
-1. Inicia sesión en la app (o `POST /api/auth/login`) y pide tu token MCP:
-   `curl -X POST <URL>/api/auth/mcp-token -H "Authorization: Bearer <tu sesión>"` → dura 90 días (`MCP_TOKEN_EXPIRES_IN`).
-   Solo sirve en `/mcp` y deja de valer si cambias tu contraseña o se desactiva tu cuenta.
-2. Conéctalo:
-   - **Claude Code:** `claude mcp add --transport http depas <URL>/mcp --header "Authorization: Bearer <token MCP>"`
-   - **Clientes que solo hablan stdio (p. ej. Claude Desktop):** `npx mcp-remote <URL>/mcp --header "Authorization: Bearer <token MCP>"`
-3. Pregunta: «¿quién no ha pagado este mes?», «¿cuánto debe el depto 9?», «¿cuánto cobré por mes en 2026?».
+**Gemini, ChatGPT, Claude.ai (OAuth, lo más fácil):** en la pantalla *Conectar con IA* de la app copia la URL (`<URL>/mcp`), agrégala como
+conector personalizado y, cuando se abra la página de acceso de NethRent, inicia sesión. Implementa OAuth 2.1 con descubrimiento
+(`/.well-known/oauth-*`), registro dinámico, PKCE (S256) y refresh; es sin estado (JWT firmados), sin tablas nuevas. El acceso dura 1 h y se renueva
+solo (90 días); cambiar la contraseña o desactivar la cuenta lo invalida todo.
 
-ChatGPT y Gemini en la nube necesitan una URL pública con HTTPS; en red local solo funcionan los clientes que corren en tu equipo.
+**Claude Code u otros clientes con encabezado:** en *Conectar con IA* genera tu token (`POST /api/auth/mcp-token`, 90 días, solo sirve en `/mcp`):
+`claude mcp add --transport http depas <URL>/mcp --header "Authorization: Bearer <token MCP>"`. Para clientes solo-stdio:
+`npx mcp-remote <URL>/mcp --header "Authorization: Bearer <token MCP>"`.
+
+Ejemplos: «¿quién no ha pagado este mes?», «¿cuánto debe el depto 9?», «¿cuánto cobré por mes en 2026?».

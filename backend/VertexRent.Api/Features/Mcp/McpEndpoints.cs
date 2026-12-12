@@ -45,9 +45,17 @@ public static class McpEndpoints
         var h = c.Request.Headers.Authorization.ToString();
         var raw = h.StartsWith("Bearer ") ? h[7..] : null;
         var p = Jwt.Verify(raw);
-        if (p == null || Js.Str(p["scope"]) != Scope) throw new AppError("Token MCP inválido o expirado", 401);
+        // 401 con WWW-Authenticate: así los clientes MCP (Gemini, ChatGPT, Claude.ai) descubren el OAuth y abren el inicio de sesión.
+        IResult No(string m)
+        {
+            c.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{McpOAuth.Emisor(c)}/.well-known/oauth-protected-resource\"";
+            return Api.Fail(m, 401);
+        }
+        if (p == null || Js.Str(p["scope"]) != Scope) return No("Token MCP inválido o expirado");
         var id = Js.Str(p["id"]) ?? "";
-        var actual = await Guards.SesionVigente(id, p);
+        Row actual;
+        try { actual = await Guards.SesionVigente(id, p); }
+        catch (AppError) { return No("Token MCP inválido o expirado"); }
         c.Items["__mcp"] = p;
         c.Items["__mcp_rol"] = actual.S("rol") ?? "";
         return await next(ctx);

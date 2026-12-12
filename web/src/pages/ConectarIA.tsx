@@ -56,8 +56,21 @@ export default function ConectarIA() {
       </Card>
 
       <Card className="space-y-4">
+        <div>
+          <h2 className="font-bold">Gemini, ChatGPT o Claude.ai</h2>
+          <p className="text-sm text-fg-2">Es lo más fácil: agrega un conector personalizado, pega esta dirección y, cuando te lo pida, inicia sesión con tu correo y contraseña de NethRent. No necesitas ningún token.</p>
+        </div>
+        <Copiable titulo="URL del servidor MCP" texto={url} />
+        <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
+          <li>Gemini: Conectores → Personalizada. ChatGPT: Ajustes → Conectores. Claude.ai: Ajustes → Conectores → Agregar conector personalizado.</li>
+          <li>Pega la URL y continúa; se abre una página de NethRent para iniciar sesión.</li>
+          <li>Acepta y listo: ya puedes preguntarle por tus rentas y pagos.</li>
+        </ol>
+      </Card>
+
+      <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-bold">Tu token personal</h2><p className="text-sm text-fg-2">Se muestra una sola vez; no queda guardado en la app.</p></div>
+          <div><h2 className="font-bold">Avanzado: token personal</h2><p className="text-sm text-fg-2">Para Claude Code u otros clientes que usan un encabezado. Se muestra una sola vez; no queda guardado en la app.</p></div>
           <Button icon={<KeyRound className="size-4" />} loading={generar.isPending} onClick={() => generar.mutate()}>{token ? 'Generar otro' : 'Generar mi token'}</Button>
         </div>
 
@@ -67,8 +80,6 @@ export default function ConectarIA() {
             <p className="flex items-center gap-2 text-sm font-bold"><Sparkles className="size-4 text-primary" aria-hidden="true" /> Cómo conectarlo</p>
             <Copiable titulo="Claude Code" texto={`claude mcp add --transport http depas ${url} --header "${header}"`} />
             <Copiable titulo="Claude Desktop (u otro cliente que solo use stdio)" texto={`npx mcp-remote ${url} --header "${header}"`} />
-            <Copiable titulo="ChatGPT, Gemini u otro conector personalizado" texto={`URL del servidor: ${url}\nEncabezado: ${header}`} />
-            <p className="text-xs text-muted">ChatGPT y Gemini en la nube necesitan que la URL sea pública con HTTPS; si usas la app solo en tu red local, conéctalos desde un cliente que corra en tu equipo.</p>
           </div>
         )}
       </Card>

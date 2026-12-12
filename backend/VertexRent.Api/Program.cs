@@ -237,6 +237,7 @@ DepositosEndpoints.Map(app);
 ReportesEndpoints.Map(app);
 ContratosEndpoints.Map(app);
 McpEndpoints.Map(app);
+McpOAuth.Map(app);
 
 // Frontend estático (SPA) con fallback a index.html
 var publicPath = Path.Combine(AppContext.BaseDirectory, "public");
