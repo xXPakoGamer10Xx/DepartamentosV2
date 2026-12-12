@@ -60,7 +60,7 @@ public static class McpOAuth
     {
         var b = await Api.Body(c);
         var uris = (b["redirect_uris"] as JsonArray)?.Select(x => Js.Str(x) ?? "").ToList() ?? [];
-        if (uris.Count is 0 or > 5 || uris.Any(u => !RedirectValido(u)))
+        if (uris.Count is 0 or > 10 || uris.Any(u => !RedirectValido(u)))
         {
             // Diagnóstico: son URLs públicas del cliente, no secretos.
             Console.Error.WriteLine($"oauth/register rechazado: ct={c.Request.ContentType} uris=[{string.Join(" | ", uris)}] claves=[{string.Join(",", b.Select(k => k.Key))}]");
@@ -86,7 +86,7 @@ public static class McpOAuth
 
     // ── Autorización: página de inicio de sesión propia ──
     // Asistentes conocidos: el resto se acepta pero con advertencia visible.
-    static readonly string[] Conocidos = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com", "gemini.google.com"];
+    static readonly string[] Conocidos = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com", "gemini.google.com", "oauth-redirect.googleusercontent.com", "oauth-redirect-sandbox.googleusercontent.com", "oauth-redirect-test.googleusercontent.com"];
 
     sealed record Peticion(string ClientId, string RedirectUri, string Challenge, string? State, string? Error);
 
