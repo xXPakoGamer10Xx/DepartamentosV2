@@ -7,7 +7,8 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<string | {
 // Precache del shell de la app (instalable y rápida en el celular). La API nunca se cachea.
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }))
+// Rutas que atiende el backend aunque se abran como navegación (inicio de sesión OAuth del MCP, descubrimiento): nunca la app.
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/oauth\//, /^\/\.well-known\//, /^\/mcp(\/|$)/] }))
 
 self.addEventListener('install', () => { void self.skipWaiting() })
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
