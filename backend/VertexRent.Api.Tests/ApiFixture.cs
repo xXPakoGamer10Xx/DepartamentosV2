@@ -59,6 +59,15 @@ public sealed class ApiFixture : IAsyncLifetime
         return http;
     }
 
+    /// <summary>Cliente que NO sigue redirecciones (para ver el Location de OAuth hacia el asistente).</summary>
+    public HttpClient NewClientNoRedirect()
+    {
+        var http = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var n = Interlocked.Increment(ref _ips);
+        http.DefaultRequestHeaders.Add("X-Forwarded-For", $"10.{(n >> 16) & 255}.{(n >> 8) & 255}.{n & 255}");
+        return http;
+    }
+
     readonly SemaphoreSlim _plataforma = new(1, 1);
 
     /// <summary>La cuenta del dueño de la plataforma existe una sola vez en la base compartida.</summary>
