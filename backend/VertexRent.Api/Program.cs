@@ -160,7 +160,7 @@ app.Use(async (ctx, next) =>
         h["X-Content-Type-Options"] = "nosniff";
         h["X-DNS-Prefetch-Control"] = "off";
         h["X-Download-Options"] = "noopen";
-        h["X-Frame-Options"] = "SAMEORIGIN";
+        if (!h.ContainsKey("X-Frame-Options")) h["X-Frame-Options"] = "SAMEORIGIN";   // una ruta (p. ej. la página de acceso OAuth) puede exigir DENY
         h["X-Permitted-Cross-Domain-Policies"] = "none";
         h["X-XSS-Protection"] = "0";
         return Task.CompletedTask;

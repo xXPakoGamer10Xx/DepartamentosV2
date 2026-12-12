@@ -256,7 +256,7 @@ lo de sus permisos; un inquilino solo lo suyo). Las herramientas llaman a la API
 **Gemini, ChatGPT, Claude.ai (OAuth, lo más fácil):** en la pantalla *Conectar con IA* de la app copia la URL (`<URL>/mcp`), agrégala como
 conector personalizado y, cuando se abra la página de acceso de NethRent, inicia sesión. Implementa OAuth 2.1 con descubrimiento
 (`/.well-known/oauth-*`), registro dinámico, PKCE (S256) y refresh; es sin estado (JWT firmados), sin tablas nuevas. El acceso dura 1 h y se renueva
-solo (90 días); cambiar la contraseña o desactivar la cuenta lo invalida todo.
+solo (hasta 90 días desde que iniciaste sesión); cambiar la contraseña o desactivar la cuenta lo invalida todo.
 
 **Claude Code u otros clientes con encabezado:** en *Conectar con IA* genera tu token (`POST /api/auth/mcp-token`, 90 días, solo sirve en `/mcp`):
 `claude mcp add --transport http depas <URL>/mcp --header "Authorization: Bearer <token MCP>"`. Para clientes solo-stdio:

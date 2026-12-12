@@ -115,7 +115,7 @@ public sealed class McpOAuthTests(ApiFixture api)
     public async Task Registro_y_autorizacion_rechazan_redirecciones_inseguras_o_no_registradas()
     {
         var http = api.NewClientNoRedirect();
-        foreach (var uri in new[] { "http://evil.example/cb", "javascript:alert(1)", "https://x.example/cb#frag", "relativo" })
+        foreach (var uri in new[] { "https://usuario:clave@x.example/cb", "http://evil.example/cb", "javascript:alert(1)", "https://x.example/cb#frag", "relativo" })
             Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/oauth/register", new { redirect_uris = new[] { uri } })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await http.PostAsJsonAsync("/oauth/register", new { redirect_uris = new[] { "http://localhost:8080/cb" } })).StatusCode);
 
@@ -135,5 +135,8 @@ public sealed class McpOAuthTests(ApiFixture api)
         var cx = JsonNode.Parse(await xss.Content.ReadAsStringAsync())!["client_id"]!.GetValue<string>();
         var html = await (await http.GetAsync($"/oauth/authorize?response_type=code&code_challenge_method=S256&client_id={Uri.EscapeDataString(cx)}&redirect_uri={Uri.EscapeDataString(Redirect)}&code_challenge={ch}")).Content.ReadAsStringAsync();
         Assert.DoesNotContain("<script>alert(1)", html);
+        // dominio desconocido: advertencia visible con el destino como identidad
+        Assert.Contains("Aplicación no verificada", html);
+        Assert.Contains("asistente.example", html);
     }
 }

@@ -16,7 +16,8 @@ public static class McpOAuth
 {
     const string AccesoExpira = "1h";
     const int AccesoSegundos = 3600;
-    const string RefrescoExpira = "90d";
+    const string RefrescoExpira = "30d";
+    const long MaxSesionSegundos = 90L * 86400; // tope absoluto desde el inicio de sesión: el refresh no la extiende para siempre
     static readonly string[] Identidad = ["id", "email", "rol", "nombre_completo", "tv", "admin_id", "permisos"];
     // Códigos de autorización ya canjeados (un solo uso). Basta en memoria: viven 60 s.
     static readonly ConcurrentDictionary<string, DateTime> Usados = new();
@@ -61,9 +62,11 @@ public static class McpOAuth
         var uris = (b["redirect_uris"] as JsonArray)?.Select(x => Js.Str(x) ?? "").ToList() ?? [];
         if (uris.Count is 0 or > 5 || uris.Any(u => !RedirectValido(u)))
             return Api.Json(new { error = "invalid_redirect_uri", error_description = "redirect_uris debe usar https (o http en localhost), sin fragmento." }, 400);
-        var nombre = (Js.Str(b["client_name"]) ?? "Asistente de IA").Trim();
-        if (nombre.Length is 0 or > 80) nombre = nombre.Length == 0 ? "Asistente de IA" : nombre[..80];
-        var id = Jwt.Create(new JsonObject { ["scope"] = "oauth_client", ["name"] = nombre, ["uris"] = new JsonArray(uris.Select(u => (JsonNode)u).ToArray()) }, "3650d");
+        // Autodeclarado: se quitan caracteres de control, de dirección (bidi) y lo que parezca un enlace.
+        var nombre = new string((Js.Str(b["client_name"]) ?? "").Where(ch => !char.IsControl(ch) && ch is not ('\u200E' or '\u200F' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069')) && ch is not ('<' or '>' or '/' or ':')).ToArray()).Trim();
+        if (nombre.Length == 0) nombre = "Asistente de IA";
+        if (nombre.Length > 80) nombre = nombre[..80];
+        var id = Jwt.Create(new JsonObject { ["scope"] = "oauth_client", ["name"] = nombre, ["uris"] = new JsonArray(uris.Select(u => (JsonNode)u).ToArray()) }, "365d");
         return Api.Json(new Dictionary<string, object?>
         {
             ["client_id"] = id, ["client_name"] = nombre, ["redirect_uris"] = uris,
@@ -73,11 +76,14 @@ public static class McpOAuth
 
     static bool RedirectValido(string u)
     {
-        if (u.Length > 500 || !Uri.TryCreate(u, UriKind.Absolute, out var uri) || !string.IsNullOrEmpty(uri.Fragment)) return false;
+        if (u.Length > 500 || !Uri.TryCreate(u, UriKind.Absolute, out var uri) || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.UserInfo)) return false;
         return uri.Scheme == "https" || (uri.Scheme == "http" && (uri.IsLoopback || uri.Host == "localhost"));
     }
 
     // ── Autorización: página de inicio de sesión propia ──
+    // Asistentes conocidos: el resto se acepta pero con advertencia visible.
+    static readonly string[] Conocidos = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com", "gemini.google.com"];
+
     sealed record Peticion(string ClientId, string RedirectUri, string Challenge, string? State, string? Error);
 
     static Peticion Parametros(IDictionary<string, string> q)
@@ -100,8 +106,12 @@ public static class McpOAuth
     {
         var cli = Cliente(p);
         if (cli == null || p.Error != null) return Pagina("No se puede continuar", $"<p class='err'>{E(p.Error ?? "Solicitud de conexión inválida o expirada. Vuelve a intentarlo desde el asistente.")}</p>", 400);
-        var host = new Uri(p.RedirectUri).Host;
-        var h = $@"<p><b>{E(Js.Str(cli["name"]) ?? "Un asistente")}</b> (<span class='m'>{E(host)}</span>) quiere <b>consultar</b> tus datos de NethRent.</p>
+        var host = new Uri(p.RedirectUri).IdnHost;   // punycode: un dominio con letras parecidas se ve como xn--…
+        var conocido = Conocidos.Any(d => host == d || host.EndsWith("." + d));
+        var aviso = conocido ? "" : $"<p class='err'>Aplicación no verificada. Continúa solo si tú acabas de iniciar esta conexión desde un asistente de IA que reconoces; tus datos se enviarán a <b>{E(host)}</b>.</p>";
+        var h = $@"<p>Se enviarán tus datos de NethRent a <b>{E(host)}</b>.</p>
+<p class='m'>La aplicación se identifica como «{E(Js.Str(cli["name"]) ?? "Asistente")}» (dato que ella misma declara, no verificado).</p>{aviso}
+<p>Podrá <b>consultar</b> tus datos.</p>
 <p class='m'>Solo lectura: no puede modificar nada y ve únicamente lo que tu cuenta puede ver.</p>
 {(error != null ? $"<p class='err'>{E(error)}</p>" : "")}
 <form method='post' action='/oauth/authorize'>
@@ -125,7 +135,8 @@ public static class McpOAuth
         catch (AppError e) when (e.StatusCode == 401) { return Formulario(c, p, "Correo o contraseña incorrectos."); }
 
         var sesion = Jwt.Verify(login["token"] as string)!;
-        var codigo = Firmar(sesion, "oauth_code", "60s", ("cid", p.ClientId), ("ru", p.RedirectUri), ("cc", p.Challenge));
+        var codigo = Firmar(sesion, "oauth_code", "60s", ("cid", p.ClientId), ("ru", p.RedirectUri), ("cc", p.Challenge),
+            ("jti", Convert.ToHexString(RandomNumberGenerator.GetBytes(16))), ("at", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()));
         var url = p.RedirectUri + (p.RedirectUri.Contains('?') ? "&" : "?") + "code=" + Uri.EscapeDataString(codigo)
             + (p.State != null ? "&state=" + Uri.EscapeDataString(p.State) : "");
         return Results.Redirect(url);
@@ -150,9 +161,11 @@ public static class McpOAuth
                 var esperado = Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
                 if (verifier.Length is < 43 or > 128 || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(esperado), Encoding.ASCII.GetBytes(Js.Str(origen["cc"]) ?? "")))
                     return Err("invalid_grant", "PKCE inválido.");
-                var firma = G("code")[(G("code").LastIndexOf('.') + 1)..];
+                // Se identifica por un valor DENTRO del payload firmado (jti), no por la firma: así no hay re-codificaciones equivalentes.
+                var jti = Js.Str(origen["jti"]);
+                if (string.IsNullOrEmpty(jti)) return Err("invalid_grant", "Código inválido.");
                 if (Usados.Count > 1000) foreach (var k in Usados.Where(k => k.Value < DateTime.UtcNow).Select(k => k.Key).ToList()) Usados.TryRemove(k, out _);
-                if (!Usados.TryAdd(firma, DateTime.UtcNow.AddMinutes(2))) return Err("invalid_grant", "El código ya se usó.");
+                if (!Usados.TryAdd(jti, DateTime.UtcNow.AddMinutes(2))) return Err("invalid_grant", "El código ya se usó.");
                 break;
             case "refresh_token":
                 origen = Jwt.Verify(G("refresh_token"));
@@ -161,14 +174,16 @@ public static class McpOAuth
                 break;
             default: return Err("unsupported_grant_type", "grant_type no soportado.");
         }
+        if (!long.TryParse(Js.Str(origen["at"]), out var inicio) || DateTimeOffset.UtcNow.ToUnixTimeSeconds() - inicio > MaxSesionSegundos)
+            return Err("invalid_grant", "La autorización venció; vuelve a conectar.");
         try { await Guards.SesionVigente(Js.Str(origen["id"]) ?? "", origen); }
         catch (AppError) { return Err("invalid_grant", "La sesión ya no es válida."); }
 
         var cid = G("client_id");
         return Api.Json(new Dictionary<string, object?>
         {
-            ["access_token"] = Firmar(origen, "mcp", AccesoExpira), ["token_type"] = "Bearer", ["expires_in"] = AccesoSegundos,
-            ["refresh_token"] = Firmar(origen, "mcp_refresh", RefrescoExpira, ("cid", cid)), ["scope"] = "mcp",
+            ["access_token"] = Firmar(origen, "mcp", AccesoExpira, ("at", Js.Str(origen["at"]) ?? "")), ["token_type"] = "Bearer", ["expires_in"] = AccesoSegundos,
+            ["refresh_token"] = Firmar(origen, "mcp_refresh", RefrescoExpira, ("cid", cid), ("at", Js.Str(origen["at"]) ?? "")), ["scope"] = "mcp",
         });
     }
 
