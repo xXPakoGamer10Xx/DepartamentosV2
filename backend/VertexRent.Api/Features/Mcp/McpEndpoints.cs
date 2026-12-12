@@ -125,11 +125,22 @@ public static class McpEndpoints
         if (tool is null || !McpCatalogo.Visible(tool, rol)) throw new AppError($"Herramienta desconocida: {nombre}", 400);
         var args = prm?["arguments"] as JsonObject ?? new JsonObject();
 
-        var r = await Ejecutar(c, rol, tool, args);
-        // Bitácora: quién consultó qué (nunca el resultado). Un fallo al registrar no interrumpe la consulta.
         var p = (JsonObject)c.Items["__mcp"]!;
-        var visibles = new JsonObject(); foreach (var (k, v) in args) if (v is JsonValue) visibles[k] = v.DeepClone();
-        await Audit.Log(new AuthUser { Id = Js.Str(p["id"]) ?? "" }, Api.Ip(c), "mcp", "consulta", null!, null,
+        var userId = Js.Str(p["id"]) ?? "";
+        // Tope de consultas por persona (cada una dispara varias llamadas internas).
+        if (!RateLimits.Mcp.Hit($"mcp:{userId}")) throw new AppError(RateLimits.Mcp.Message, 429);
+
+        var r = await Ejecutar(c, rol, tool, args);
+        // Bitácora: quién consultó qué (nunca el resultado). Solo parámetros DECLARADOS por la herramienta, sin caracteres de control
+        // y truncados: el texto del llamante no puede ni inflar ni hacer fallar el registro.
+        var visibles = new JsonObject();
+        foreach (var prm2 in tool.Params)
+            if (args[prm2.Name] is JsonValue jv)
+            {
+                var limpio = new string(jv.ToString().Where(ch => !char.IsControl(ch)).ToArray());
+                visibles[prm2.Name] = limpio.Length > 100 ? limpio[..100] + "…" : limpio;
+            }
+        await Audit.Log(new AuthUser { Id = userId }, Api.Ip(c), "mcp", "consulta", null!, null,
             new { herramienta = tool.Name, parametros = visibles, ok = r["isError"]?.GetValue<bool>() != true });
         return r;
     }

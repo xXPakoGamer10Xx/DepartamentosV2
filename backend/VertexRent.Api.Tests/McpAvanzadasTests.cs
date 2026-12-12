@@ -83,6 +83,13 @@ public sealed class McpAvanzadasTests(ApiFixture api)
         var d = await Ok(t, "datos_para_pagar", new { depto = 3 });
         Assert.Equal(4200m, d["renta_mensual"]!.GetValue<decimal>());
 
+        // colaborador sin permisos de cobranza no obtiene la CLABE; con 'cuentas' sí
+        var sin = await api.InviteUser(a, "cobrador", new[] { "inquilinos" });
+        var (e, m) = await Tool(await Token(sin), "datos_para_pagar", new { depto = 3 });
+        Assert.True(e); Assert.StartsWith("Sin permiso", m);
+        var con = await api.InviteUser(a, "cobrador", new[] { "cuentas", "inquilinos" });
+        Assert.False((await Tool(await Token(con), "datos_para_pagar", new { depto = 3 })).Error);
+
         var inq = await api.InviteUser(a, "inquilino");
         await a.Put($"/api/inquilinos/{id}/vincular-usuario", new { usuario_id = inq.Id });
         var propio = await Ok(await Token(inq), "datos_para_pagar");
@@ -137,6 +144,12 @@ public sealed class McpAvanzadasTests(ApiFixture api)
         var txt = b.ToJsonString();
         Assert.Contains("listar_inquilinos", txt); Assert.Contains("Prueba", txt); Assert.Contains("\"error\"", txt);
         Assert.DoesNotContain("Inquilino Prueba", txt);   // se registra la consulta, nunca el resultado
+
+        // solo parámetros declarados, sin caracteres de control y truncados; un texto raro no hace fallar el registro
+        await Tool(ta, "listar_inquilinos", new { search = "ab\u0000cd" + new string('x', 500), no_declarado = "SECRETO-EXTRA" });
+        var b2 = (await Ok(ta, "bitacora_mcp")).ToJsonString();
+        Assert.DoesNotContain("SECRETO-EXTRA", b2); Assert.DoesNotContain("no_declarado", b2);
+        Assert.Contains("abcd", b2); Assert.DoesNotContain(new string('x', 200), b2);
 
         // otro admin no ve la bitácora ajena
         var otro = await api.RegisterAdmin();

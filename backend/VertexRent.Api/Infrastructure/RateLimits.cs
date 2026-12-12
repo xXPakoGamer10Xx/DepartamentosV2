@@ -43,6 +43,12 @@ public static class RateLimits
         Window = TimeSpan.FromMinutes(15), Max = 20, SkipSuccessful = true,
         Message = "Demasiados intentos de acceso, espera unos minutos",
     };
+    // Consultas al MCP por persona: un asistente que se descontrola no debe saturar la base.
+    public static readonly LimitPolicy Mcp = new()
+    {
+        Window = TimeSpan.FromMinutes(5), Max = 150,
+        Message = "Demasiadas consultas seguidas, espera unos minutos",
+    };
     // Endpoints por token público (QR de pago, invite-codes): previene enumeración.
     public static readonly LimitPolicy Token = new()
     {

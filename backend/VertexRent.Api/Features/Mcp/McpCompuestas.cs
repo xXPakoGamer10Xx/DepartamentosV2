@@ -165,6 +165,14 @@ internal static class McpCompuestas
         }
         else
         {
+            // La CLABE es dato de cobranza: un colaborador necesita pagos, pagos.marcar o cuentas (el admin siempre).
+            if (x.Rol != "admin")
+            {
+                var yo = await x.Get("/api/auth/me") as JsonObject;
+                var permisos = (yo?["permisos"] as JsonArray)?.Select(Txt).ToHashSet() ?? [];
+                if (!permisos.Overlaps(["pagos", "pagos.marcar", "cuentas"]))
+                    throw new AppError("Sin permiso: necesitas el permiso de pagos o cuentas para ver los datos de pago.", 403);
+            }
             var depto = Entero(a, "depto", 0, 0, 100000);
             if (depto == 0) throw new AppError("Indica el número de departamento (parámetro 'depto').", 400);
             cfg = await x.Get($"/api/config?depto_numero={depto}") as JsonObject;
