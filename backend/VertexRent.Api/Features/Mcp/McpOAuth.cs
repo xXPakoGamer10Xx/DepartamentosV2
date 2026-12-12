@@ -86,7 +86,8 @@ public static class McpOAuth
 
     // ── Autorización: página de inicio de sesión propia ──
     // Asistentes conocidos: el resto se acepta pero con advertencia visible.
-    static readonly string[] Conocidos = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com", "gemini.google.com", "oauth-redirect.googleusercontent.com", "oauth-redirect-sandbox.googleusercontent.com", "oauth-redirect-test.googleusercontent.com"];
+    // NO van los redireccionadores compartidos (p. ej. oauth-redirect.googleusercontent.com): cualquiera puede crear un conector que use esa misma dirección.
+    static readonly string[] Conocidos = ["claude.ai", "claude.com", "anthropic.com", "chatgpt.com", "openai.com", "gemini.google.com"];
 
     sealed record Peticion(string ClientId, string RedirectUri, string Challenge, string? State, string? Error);
 
